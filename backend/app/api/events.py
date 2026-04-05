@@ -1,7 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional, List
 import uuid
+import time
 from app.db import get_db
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
 from app.models import Event, EventCreate
 
 router = APIRouter()
@@ -17,7 +22,10 @@ async def get_events(
     """获取事件列表，支持时间范围和重要性筛选"""
     db = get_db()
     
-    query = "SELECT * FROM events WHERE 1=1"
+    query = (
+        "SELECT id, timestamp, title, location, importance, source_url, description "
+        "FROM events WHERE 1=1"
+    )
     params = []
     
     if start_time is not None:
@@ -56,7 +64,10 @@ async def get_events(
 async def get_event(event_id: str):
     """获取单个事件详情"""
     db = get_db()
-    result = db.execute("SELECT * FROM events WHERE id = ?", [event_id]).fetchone()
+    result = db.execute(
+        "SELECT id, timestamp, title, location, importance, source_url, description FROM events WHERE id = ?",
+        [event_id],
+    ).fetchone()
     
     if not result:
         raise HTTPException(status_code=404, detail="Event not found")
@@ -78,9 +89,10 @@ async def create_event(event: EventCreate):
     db = get_db()
     event_id = str(uuid.uuid4())
     
+    ts = _now_ms()
     db.execute("""
-        INSERT INTO events (id, timestamp, title, location, importance, source_url, description)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO events (id, timestamp, title, location, importance, source_url, description, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """, [
         event_id,
         event.timestamp,
@@ -88,7 +100,8 @@ async def create_event(event: EventCreate):
         event.location,
         event.importance,
         event.source_url,
-        event.description
+        event.description,
+        ts,
     ])
     
     db.commit()
@@ -108,7 +121,7 @@ async def update_event(event_id: str, event: EventCreate):
     
     db.execute("""
         UPDATE events 
-        SET timestamp = ?, title = ?, location = ?, importance = ?, source_url = ?, description = ?
+        SET timestamp = ?, title = ?, location = ?, importance = ?, source_url = ?, description = ?, updated_at = ?
         WHERE id = ?
     """, [
         event.timestamp,
@@ -117,6 +130,7 @@ async def update_event(event_id: str, event: EventCreate):
         event.importance,
         event.source_url,
         event.description,
+        _now_ms(),
         event_id
     ])
     

@@ -1,7 +1,12 @@
 from fastapi import APIRouter, HTTPException
 from typing import List
 import uuid
+import time
 from app.db import get_db
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
 from app.models import Relation, RelationCreate
 
 router = APIRouter()
@@ -24,13 +29,14 @@ async def create_relation(relation: RelationCreate):
     relation_id = str(uuid.uuid4())
     
     db.execute("""
-        INSERT INTO relations (id, event_id, entity_id, role)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO relations (id, event_id, entity_id, role, updated_at)
+        VALUES (?, ?, ?, ?, ?)
     """, [
         relation_id,
         relation.event_id,
         relation.entity_id,
-        relation.role
+        relation.role,
+        _now_ms(),
     ])
     
     db.commit()

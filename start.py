@@ -520,6 +520,22 @@ def main():
     # 检查依赖
     check_dependencies()
     print()
+
+    # 本地 DuckDB 与远程 MySQL（omni_cloud）双向对齐；失败不阻断启动
+    sys.path.insert(0, str(BACKEND_DIR))
+    try:
+        import logging as _logging
+
+        _logging.basicConfig(level=_logging.INFO, format="%(message)s")
+        from app.sync_mysql import run_startup_sync
+
+        if run_startup_sync():
+            print("☁️  已与云端 MySQL 完成数据对齐（库名 omni_cloud，见 OMNI_MYSQL_*）")
+        else:
+            print("⚠️  云端 MySQL 同步跳过或失败（可检查网络与账号权限）")
+    except Exception as _e:
+        print(f"⚠️  云端同步异常: {_e}")
+    print()
     
     # 启动后端
     backend_success = start_backend()

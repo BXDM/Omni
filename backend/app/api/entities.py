@@ -1,7 +1,12 @@
 from fastapi import APIRouter, HTTPException, Query
 from typing import Optional, List
 import uuid
+import time
 from app.db import get_db
+
+
+def _now_ms() -> int:
+    return int(time.time() * 1000)
 from app.models import Entity, EntityCreate
 
 router = APIRouter()
@@ -15,7 +20,9 @@ async def get_entities(
     """获取实体列表"""
     db = get_db()
     
-    query = "SELECT * FROM entities WHERE 1=1"
+    query = (
+        "SELECT id, name, type, birth_date, death_date, bio FROM entities WHERE 1=1"
+    )
     params = []
     
     if type:
@@ -45,7 +52,10 @@ async def get_entities(
 async def get_entity(entity_id: str):
     """获取单个实体详情"""
     db = get_db()
-    result = db.execute("SELECT * FROM entities WHERE id = ?", [entity_id]).fetchone()
+    result = db.execute(
+        "SELECT id, name, type, birth_date, death_date, bio FROM entities WHERE id = ?",
+        [entity_id],
+    ).fetchone()
     
     if not result:
         raise HTTPException(status_code=404, detail="Entity not found")
@@ -66,16 +76,18 @@ async def create_entity(entity: EntityCreate):
     db = get_db()
     entity_id = str(uuid.uuid4())
     
+    ts = _now_ms()
     db.execute("""
-        INSERT INTO entities (id, name, type, birth_date, death_date, bio)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO entities (id, name, type, birth_date, death_date, bio, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
     """, [
         entity_id,
         entity.name,
         entity.type,
         entity.birth_date,
         entity.death_date,
-        entity.bio
+        entity.bio,
+        ts,
     ])
     
     db.commit()
@@ -95,7 +107,7 @@ async def update_entity(entity_id: str, entity: EntityCreate):
     
     db.execute("""
         UPDATE entities 
-        SET name = ?, type = ?, birth_date = ?, death_date = ?, bio = ?
+        SET name = ?, type = ?, birth_date = ?, death_date = ?, bio = ?, updated_at = ?
         WHERE id = ?
     """, [
         entity.name,
@@ -103,6 +115,7 @@ async def update_entity(entity_id: str, entity: EntityCreate):
         entity.birth_date,
         entity.death_date,
         entity.bio,
+        _now_ms(),
         entity_id
     ])
     
@@ -137,7 +150,7 @@ async def get_entity_events(entity_id: str):
     db = get_db()
     
     result = db.execute("""
-        SELECT e.*, r.role
+        SELECT e.id, e.timestamp, e.title, e.location, e.importance, e.source_url, e.description, r.role
         FROM events e
         JOIN relations r ON e.id = r.event_id
         WHERE r.entity_id = ?

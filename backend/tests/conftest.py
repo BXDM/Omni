@@ -28,7 +28,8 @@ def test_db():
             type VARCHAR NOT NULL,
             birth_date BIGINT,
             death_date BIGINT,
-            bio TEXT
+            bio TEXT,
+            updated_at BIGINT DEFAULT 0
         )
     """)
     
@@ -40,7 +41,8 @@ def test_db():
             location VARCHAR,
             importance INTEGER DEFAULT 5,
             source_url VARCHAR,
-            description TEXT
+            description TEXT,
+            updated_at BIGINT DEFAULT 0
         )
     """)
     
@@ -49,7 +51,8 @@ def test_db():
             id VARCHAR PRIMARY KEY,
             event_id VARCHAR NOT NULL,
             entity_id VARCHAR NOT NULL,
-            role VARCHAR
+            role VARCHAR,
+            updated_at BIGINT DEFAULT 0
         )
     """)
     

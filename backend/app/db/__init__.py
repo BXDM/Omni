@@ -35,6 +35,18 @@ def get_db():
     return conn
 
 
+def _ensure_updated_at_columns(db):
+    """旧库补充 updated_at（毫秒），供 MySQL 双向同步冲突解决。"""
+    for table in ("entities", "events", "relations"):
+        try:
+            info = db.execute(f"PRAGMA table_info('{table}')").fetchall()
+            cols = {row[1] for row in info}
+            if "updated_at" not in cols:
+                db.execute(f"ALTER TABLE {table} ADD COLUMN updated_at BIGINT DEFAULT 0")
+        except Exception:
+            pass
+
+
 def init_db():
     """初始化数据库表结构"""
     db = get_db()
@@ -47,7 +59,8 @@ def init_db():
             type VARCHAR NOT NULL,
             birth_date BIGINT,
             death_date BIGINT,
-            bio TEXT
+            bio TEXT,
+            updated_at BIGINT DEFAULT 0
         )
     """)
     
@@ -60,7 +73,8 @@ def init_db():
             location VARCHAR,
             importance INTEGER DEFAULT 5,
             source_url VARCHAR,
-            description TEXT
+            description TEXT,
+            updated_at BIGINT DEFAULT 0
         )
     """)
     
@@ -70,9 +84,12 @@ def init_db():
             id VARCHAR PRIMARY KEY,
             event_id VARCHAR NOT NULL,
             entity_id VARCHAR NOT NULL,
-            role VARCHAR
+            role VARCHAR,
+            updated_at BIGINT DEFAULT 0
         )
     """)
+    
+    _ensure_updated_at_columns(db)
     
     # 注意：DuckDB 是列式数据库，会自动优化查询，不需要手动创建索引
     
